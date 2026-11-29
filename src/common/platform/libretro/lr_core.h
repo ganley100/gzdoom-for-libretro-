@@ -17,6 +17,10 @@ namespace lr
 
 	extern retro_hw_render_callback hw_render;
 
+	// True when the frontend gave us an OpenGL ES context (e.g. RetroArch's
+	// ANGLE build on Xbox One); GZDoom then uses its GLES renderer.
+	extern bool usingGLES;
+
 	// Output resolution reported to the frontend.
 	extern int videoWidth, videoHeight;
 

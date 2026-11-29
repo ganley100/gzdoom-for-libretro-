@@ -42,6 +42,7 @@ namespace lr
 	retro_log_printf_t log_cb;
 
 	retro_hw_render_callback hw_render;
+	bool usingGLES;
 
 	int videoWidth = 1280, videoHeight = 720;
 
@@ -166,14 +167,34 @@ namespace lr
 		hw_render.bottom_left_origin = true;
 		hw_render.cache_context = true;
 
-		// GZDoom's GL renderer needs at least OpenGL 3.3 core.
+		// Preferred: desktop OpenGL 3.3 core (Windows/Linux, and Mesa's
+		// OpenGL-on-D3D12 build of RetroArch on Xbox Series X|S).
 		hw_render.context_type = RETRO_HW_CONTEXT_OPENGL_CORE;
 		hw_render.version_major = 3;
 		hw_render.version_minor = 3;
 		if (environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render))
+		{
+			usingGLES = false;
+			Log(RETRO_LOG_INFO, "[gzdoom] Using OpenGL 3.3 core context\n");
 			return true;
+		}
 
-		Log(RETRO_LOG_ERROR, "[gzdoom] Frontend does not provide an OpenGL 3.3 core context\n");
+		// Fallback: OpenGL ES (RetroArch's ANGLE build, e.g. on Xbox One).
+		static const retro_hw_context_type glesTypes[] = { RETRO_HW_CONTEXT_OPENGLES3, RETRO_HW_CONTEXT_OPENGLES2 };
+		for (auto type : glesTypes)
+		{
+			hw_render.context_type = type;
+			hw_render.version_major = type == RETRO_HW_CONTEXT_OPENGLES3 ? 3 : 2;
+			hw_render.version_minor = 0;
+			if (environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &hw_render))
+			{
+				usingGLES = true;
+				Log(RETRO_LOG_INFO, "[gzdoom] Using OpenGL ES %d context\n", hw_render.version_major);
+				return true;
+			}
+		}
+
+		Log(RETRO_LOG_ERROR, "[gzdoom] Frontend provides neither OpenGL 3.3 core nor OpenGL ES; set the video driver to gl/glcore\n");
 		return false;
 	}
 }

@@ -58,8 +58,10 @@ class LibretroVideo : public IVideo
 public:
 	DFrameBuffer *CreateFrameBuffer() override
 	{
+		// The backend follows the context the frontend gave us, not the
+		// vid_preferbackend setting (whose default, Vulkan, isn't available).
 #ifdef HAVE_GLES2
-		if (V_GetBackend() != 0)
+		if (lr::usingGLES)
 			return lr_CreateGLESFrameBuffer();
 #endif
 		return new OpenGLRenderer::OpenGLFrameBuffer(nullptr, true);
