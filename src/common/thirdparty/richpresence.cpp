@@ -39,6 +39,10 @@
 #include <string.h>
 
 #include "common/engine/printf.h"
+#ifdef NO_DISCORD_RPC
+// Discord rich presence is unavailable in this build (UWP).
+void I_UpdateDiscordPresence(bool SendPresence, const char* curstatus, const char* appid, const char* steamappid) {}
+#else
 #include "discord_rpc.h"
 #include "version.h"
 
@@ -127,3 +131,4 @@ void I_UpdateDiscordPresence(bool SendPresence, const char* curstatus, const cha
 	}
 }
 
+#endif // NO_DISCORD_RPC

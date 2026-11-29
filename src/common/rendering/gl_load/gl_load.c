@@ -40,7 +40,10 @@ static void* PosixGetProcAddress (const GLubyte* name)
 }
 #endif /* __sgi || __sun || __unix__ */
 
-#if defined(_WIN32)
+#if defined(GZ_LIBRETRO)
+/* Entry points come from the libretro frontend, see below. */
+#define IntGetProcAddress(name) NULL
+#elif defined(_WIN32)
 
 #ifdef APIENTRY
 #undef APIENTRY

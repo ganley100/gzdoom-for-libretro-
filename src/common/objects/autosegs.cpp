@@ -47,7 +47,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#include <dbghelp.h>
+// The image this code is linked into (the .exe, or the DLL for the libretro core).
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 #elif defined __MACH__
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
@@ -86,10 +87,10 @@ void FAutoSeg::Initialize()
 {
 #ifdef _WIN32
 
-	const HMODULE selfModule = GetModuleHandle(nullptr);
-	const SIZE_T baseAddress = reinterpret_cast<SIZE_T>(selfModule);
+	// Not GetModuleHandle(nullptr): that is the host executable when built as a DLL.
+	const SIZE_T baseAddress = reinterpret_cast<SIZE_T>(&__ImageBase);
 
-	const PIMAGE_NT_HEADERS header = ImageNtHeader(selfModule);
+	const PIMAGE_NT_HEADERS header = reinterpret_cast<PIMAGE_NT_HEADERS>(baseAddress + __ImageBase.e_lfanew);
 	PIMAGE_SECTION_HEADER section = IMAGE_FIRST_SECTION(header);
 
 	for (WORD i = 0; i < header->FileHeader.NumberOfSections; ++i, ++section)

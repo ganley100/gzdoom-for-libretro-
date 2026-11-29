@@ -77,6 +77,11 @@ if( WIN32 )
 		dbghelp
 		legacy_stdio_definitions )
 
+	if( GZ_UWP )
+		# Only what the app container allows; WindowsApp.lib is linked by default.
+		set( PROJECT_LIBRARIES ws2_32 )
+	endif()
+
 	if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 		if( DX_dxguid_LIBRARY )
 			list( APPEND PROJECT_LIBRARIES "${DX_dxguid_LIBRARY}" )
@@ -328,6 +333,10 @@ add_custom_target( revision_check ALL
 
 # required libraries
 
+if( GZ_UWP )
+	add_definitions( -DNO_DISCORD_RPC=1 )
+	set( DRPC_LIBRARIES "" )
+endif()
 set( PROJECT_LIBRARIES ${PROJECT_LIBRARIES} miniz "${BZIP2_LIBRARIES}" "${CMAKE_DL_LIBS}" "${DRPC_LIBRARIES}")
 if (HAVE_VULKAN)
 	list( APPEND PROJECT_LIBRARIES "zvulkan" )
@@ -342,7 +351,11 @@ message("Building for target architecture: ${TARGET_ARCHITECTURE}")
 
 # VPX
 
-if( MSVC AND NOT VPX_FOUND )
+if( GZ_UWP )
+	# The bundled libvpx is a desktop static library; movie (VP8) cutscenes are disabled on UWP.
+	add_definitions( -DNO_LIBVPX=1 )
+	set( VPX_FOUND FALSE )
+elseif( MSVC AND NOT VPX_FOUND )
 	# Use prebuilt library
 	set( VPX_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../bin/Windows/vpx" )
 	set( VPX_INCLUDE_DIR ${VPX_ROOT_PATH}/include )
@@ -366,7 +379,7 @@ if( VPX_FOUND )
 	add_definitions( "-DUSE_LIBVPX=1" )
 	include_directories( SYSTEM "${VPX_INCLUDE_DIR}" )
 	set( PROJECT_LIBRARIES ${PROJECT_LIBRARIES} ${VPX_LIBRARIES} )
-else()
+elseif( NOT GZ_UWP )
 	message( SEND_ERROR "Could not find libvpx" )
 endif()
 
@@ -491,7 +504,8 @@ set( PLAT_LIBRETRO_SOURCES
 	common/platform/libretro/lr_video.cpp
 	common/platform/libretro/lr_video_gles.cpp
 	common/platform/libretro/lr_startscreen.cpp
-	common/platform/libretro/lr_paths.cpp )
+	common/platform/libretro/lr_paths.cpp
+	common/platform/libretro/lr_win32.cpp )
 
 if( LIBRETRO )
 	# Replace the whole native platform layer (window, input, dialogs) with the libretro one.

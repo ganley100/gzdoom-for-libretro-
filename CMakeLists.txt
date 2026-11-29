@@ -16,6 +16,13 @@ if( COMMAND cmake_policy )
 	endif()
 endif()
 
+# Universal Windows Platform (Xbox) build of the libretro core.
+if( CMAKE_SYSTEM_NAME STREQUAL "WindowsStore" )
+	set( GZ_UWP ON )
+	# UWP apps must use the DLL C runtime (VCRT forwarders).
+	set( CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL" )
+endif()
+
 if (LIBVPX_VCPKG)
 	list(APPEND VCPKG_MANIFEST_FEATURES "vcpkg-libvpx")
 endif()
@@ -227,7 +234,8 @@ include( TargetArch )
 
 target_architecture(TARGET_ARCHITECTURE)
 
-if( ${TARGET_ARCHITECTURE} MATCHES "x86_64" )
+if( ${TARGET_ARCHITECTURE} MATCHES "x86_64" AND NOT GZ_UWP )
+	# UWP needs VirtualAllocFromApp and the codeGeneration capability for a JIT; use the interpreter there for now.
 	set( HAVE_VM_JIT ON )
 endif()
 
@@ -258,6 +266,9 @@ if( MSVC )
 	# Eliminate unreferenced functions and data
 	# Perform identical COMDAT folding
 	set( REL_LINKER_FLAGS "/opt:ref /opt:icf /nodefaultlib:msvcrt /TSAWARE /LARGEADDRESSAWARE" )
+	if( GZ_UWP )
+		set( REL_LINKER_FLAGS "/opt:ref /opt:icf" )
+	endif()
 
 	# String pooling
 	# Function-level linking
@@ -291,6 +302,9 @@ if( MSVC )
 
 	# Disable warnings for unsecure CRT functions from VC8+
 	set( ALL_C_FLAGS "${ALL_C_FLAGS} /DUNICODE /D_UNICODE /D_WIN32_WINNT=0x0600 /D_CRT_SECURE_NO_DEPRECATE /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS" )
+	if( GZ_UWP )
+		string( REPLACE "/D_WIN32_WINNT=0x0600" "/D_WIN32_WINNT=0x0A00 /DGZ_UWP=1" ALL_C_FLAGS "${ALL_C_FLAGS}" )
+	endif()
 
 	string(REPLACE "/Ob1 " "/Ob2 " CMAKE_CXX_FLAGS_RELWITHDEBINFO ${CMAKE_CXX_FLAGS_RELWITHDEBINFO} )
 else()

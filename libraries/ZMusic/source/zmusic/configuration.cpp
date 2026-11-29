@@ -32,7 +32,7 @@
 **
 */
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(GZ_UWP)
 #include <Windows.h>
 #include <mmsystem.h>
 #endif

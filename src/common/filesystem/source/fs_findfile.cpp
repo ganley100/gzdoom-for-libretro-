@@ -271,7 +271,8 @@ static int FS_FindAttr(findstate_t* fileinfo)
 static void *FS_FindFirst(const char *filespec, findstate_t *fileinfo)
 {
 	static_assert(sizeof(WIN32_FIND_DATAW) == sizeof(fileinfo->FindData), "FindData size mismatch");
-	return FindFirstFileW(toWide(filespec).c_str(), (LPWIN32_FIND_DATAW)&fileinfo->FindData);
+	// FindFirstFileExW is also available to UWP apps, FindFirstFileW is not.
+	return FindFirstFileExW(toWide(filespec).c_str(), FindExInfoStandard, (LPWIN32_FIND_DATAW)&fileinfo->FindData, FindExSearchNameMatch, nullptr, 0);
 }
 
 //==========================================================================

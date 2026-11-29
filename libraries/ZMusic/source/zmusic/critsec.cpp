@@ -45,7 +45,7 @@ class FInternalCriticalSection
 public:
 	FInternalCriticalSection()
 	{
-		InitializeCriticalSection(&CritSec);
+		InitializeCriticalSectionEx(&CritSec, 0, 0);	// Ex variant is also available to UWP apps
 	}
 	~FInternalCriticalSection()
 	{

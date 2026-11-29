@@ -41,6 +41,18 @@
 #endif
 
 
+#if defined(_WIN32) && defined(GZ_UWP)
+// UWP apps can only load DLLs from their own package.
+#include <string>
+static HMODULE UwpLoadLibrary(const char* lib)
+{
+	std::wstring wlib;
+	while (*lib) wlib += (wchar_t)(unsigned char)*lib++;
+	return LoadPackagedLibrary(wlib.c_str(), 0);
+}
+#define LoadLibraryA(x) UwpLoadLibrary(x)
+#endif
+
 #ifndef _WIN32
 #define LoadLibraryA(x) dlopen((x), RTLD_LAZY)
 #define GetProcAddress(a,b) dlsym((a),(b))
@@ -83,10 +95,10 @@ void FModule::Unload()
 
 bool FModule::Open(const char* lib)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(GZ_UWP)
 	if((handle = GetModuleHandleA(lib)) != nullptr)
 		return true;
-#else
+#elif !defined(_WIN32)
 	// Loading an empty string in Linux doesn't do what we expect it to.
 	if(*lib == '\0')
 		return false;

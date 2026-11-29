@@ -129,7 +129,10 @@ bool I_SetCursor(FGameTexture *)
 FString I_GetCWD()
 {
 	char buffer[4096];
-#ifdef _WIN32
+#if defined(GZ_UWP)
+	// UWP apps have no current directory; use the program directory.
+	return progdir;
+#elif defined(_WIN32)
 	if (!_getcwd(buffer, sizeof(buffer))) return "";
 	FString ret = buffer;
 	ret.Substitute("\\", "/");
@@ -142,7 +145,9 @@ FString I_GetCWD()
 
 bool I_ChDir(const char* path)
 {
-#ifdef _WIN32
+#if defined(GZ_UWP)
+	return false;
+#elif defined(_WIN32)
 	return _chdir(path) == 0;
 #else
 	return chdir(path) == 0;

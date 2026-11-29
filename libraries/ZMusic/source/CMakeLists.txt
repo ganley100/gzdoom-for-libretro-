@@ -102,8 +102,13 @@ elseif(NOT ("vcpkg-libsndfile" IN_LIST VCPKG_MANIFEST_FEATURES))
 	endif()
 endif()
 
+# UWP (Xbox) apps have no winmm MIDI or MCI CD audio.
+if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+	set(ZMUSIC_UWP ON)
+endif()
+
 # System MIDI support
-if(WIN32)
+if(WIN32 AND NOT ZMUSIC_UWP)
 	target_compile_definitions(zmusic-obj INTERFACE HAVE_SYSTEM_MIDI)
 	target_link_libraries(zmusic-obj INTERFACE winmm)
 	target_sources(zmusic-obj INTERFACE mididevices/music_win_mididevice.cpp)
@@ -121,7 +126,7 @@ elseif(NOT APPLE)
 	endif()
 endif()
 
-if(WIN32)
+if(WIN32 AND NOT ZMUSIC_UWP)
 	target_sources(zmusic-obj
 	INTERFACE
 		musicformats/win32/i_cd.cpp

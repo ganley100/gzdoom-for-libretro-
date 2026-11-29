@@ -94,7 +94,7 @@ if(MSVC)
 	add_compile_definitions(
 		"UNICODE"
 		"_UNICODE"
-		"_WIN32_WINNT=0x0600"
+		$<IF:$<STREQUAL:${CMAKE_SYSTEM_NAME},WindowsStore>,_WIN32_WINNT=0x0A00,_WIN32_WINNT=0x0600>
 		# Debug allocations in debug builds
 		$<$<CONFIG:DEBUG>:_CRTDBG_MAP_ALLOC>
 	)
@@ -102,7 +102,7 @@ if(MSVC)
 	add_link_options(
 		"/opt:ref" # Eliminate unreferenced functions and data
 		"/opt:icf" # Perform identical COMDAT folding
-		"/nodefaultlib:msvcrt"
+		$<$<NOT:$<STREQUAL:${CMAKE_SYSTEM_NAME},WindowsStore>>:/nodefaultlib:msvcrt>
 		$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:/TSAWARE>
 		"/LARGEADDRESSAWARE"
 	)

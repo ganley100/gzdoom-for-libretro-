@@ -889,7 +889,11 @@ FString ExpandEnvVars(const char *searchpathstring)
 			}
 			else
 			{
+#ifdef GZ_UWP
+				char *varvalue = nullptr;	// UWP apps have no environment block
+#else
 				char *varvalue = getenv(varname.GetChars());
+#endif
 				if ( (varvalue != NULL) && (strlen(varvalue) != 0) )
 				{
 					out += varvalue;
