@@ -94,7 +94,7 @@ jobs:
       shell: bash
       run: |
         mkdir -p package/system/gzdoom
-        cp build/Release/gzdoom_libretro.dll package/gzdoom_libretro_uwp.dll
+        mkdir -p package/cores && cp build/Release/gzdoom_libretro.dll package/cores/gzdoom_libretro.dll
         cp build/Release/*.pk3 package/system/gzdoom/ || cp build-host/Release/*.pk3 package/system/gzdoom/ || true
 
     - uses: actions/upload-artifact@v4
