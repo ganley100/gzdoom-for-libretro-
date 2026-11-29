@@ -33,7 +33,10 @@ The core is `build/gzdoom_libretro.so` (`gzdoom_libretro.dll` on Windows).
    `game_widescreen_gfx.pk3` (and the `soundfonts` and `fm_banks` folders)
    from the build directory into `<RetroArch system dir>/gzdoom/`.
 3. Load an IWAD (`doom.wad`, `doom2.wad`, `freedoom1.wad`, ...) as content.
-   Any other `.wad`/`.pk3` is loaded as a mod with `-file`.
+   Any other `.wad`/`.pk3` (e.g. Brutal Doom's `brutalv22.pk3`) is loaded as a
+   mod: the core looks for an IWAD next to the mod, then in
+   `<system dir>/gzdoom/`, preferring `doom2.wad` (any letter case), then
+   Plutonia, TNT, Doom, and Freedoom.
 
 RetroArch's video driver must be `gl` (OpenGL core).
 

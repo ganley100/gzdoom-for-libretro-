@@ -8,6 +8,7 @@
 */
 
 #include <clocale>
+#include <filesystem>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -89,6 +90,46 @@ namespace lr
 		return out;
 	}
 
+	static std::string ToLower(std::string str)
+	{
+		for (auto& c : str) c = (char)tolower((unsigned char)c);
+		return str;
+	}
+
+	// Finds a file in dir whose name matches (case-insensitively), e.g. DOOM2.WAD.
+	static std::string FindFileNoCase(const std::string& dir, const char* name)
+	{
+		std::error_code ec;
+		for (auto& entry : std::filesystem::directory_iterator(std::filesystem::u8path(dir), ec))
+		{
+			if (!entry.is_regular_file(ec)) continue;
+			if (ToLower(entry.path().filename().u8string()) == name)
+				return entry.path().u8string();
+		}
+		return "";
+	}
+
+	// For a mod (PWAD/PK3), pick the game it runs on. Doom II comes first
+	// since most gameplay mods (e.g. Brutal Doom) are made for it.
+	static std::string FindIwadForMod(const std::string& modPath)
+	{
+		static const char* preferred[] = {
+			"doom2.wad", "plutonia.wad", "tnt.wad", "doom.wad", "doomu.wad", "doom1.wad",
+			"freedoom2.wad", "freedoom1.wad", "heretic.wad", "hexen.wad", "strife1.wad",
+		};
+		std::vector<std::string> dirs;
+		auto slash = modPath.find_last_of("/\\");
+		if (slash != std::string::npos) dirs.push_back(modPath.substr(0, slash));
+		dirs.push_back(JoinPath(systemDir, "gzdoom"));
+		for (auto name : preferred)
+			for (auto& dir : dirs)
+			{
+				auto found = FindFileNoCase(dir, name);
+				if (!found.empty()) return found;
+			}
+		return "";
+	}
+
 	static void GameEntry()
 	{
 		// Build a command line from the loaded content.
@@ -110,6 +151,20 @@ namespace lr
 			};
 			bool isIwad = false;
 			for (auto name : iwads) if (base == name) isIwad = true;
+			if (!isIwad)
+			{
+				std::string iwad = FindIwadForMod(contentPath);
+				if (!iwad.empty())
+				{
+					Log(RETRO_LOG_INFO, "[gzdoom] Using IWAD %s for %s\n", iwad.c_str(), contentPath.c_str());
+					argStorage.push_back("-iwad");
+					argStorage.push_back(iwad);
+				}
+				else
+				{
+					Log(RETRO_LOG_WARN, "[gzdoom] No IWAD found next to the mod or in system/gzdoom\n");
+				}
+			}
 			argStorage.push_back(isIwad ? "-iwad" : "-file");
 			argStorage.push_back(contentPath);
 		}
