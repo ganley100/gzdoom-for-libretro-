@@ -147,6 +147,14 @@ static PROC WinGetProcAddress(const char *name)
 	#endif
 #endif
 
+#ifdef GZ_LIBRETRO
+/* The libretro frontend owns the GL context, so all entry points come from it. */
+#undef IntGetProcAddress
+void* lr_gl_get_proc_address(const char* name);
+void lr_gl_after_load(void);
+#define IntGetProcAddress(name) lr_gl_get_proc_address((const char*)(name))
+#endif
+
 int ogl_ext_ARB_buffer_storage = ogl_LOAD_FAILED;
 int ogl_ext_ARB_shader_storage_buffer_object = ogl_LOAD_FAILED;
 int ogl_ext_ARB_texture_compression = ogl_LOAD_FAILED;
@@ -3488,6 +3496,10 @@ int ogl_LoadFunctions()
 	}
 
 	numFailed = Load_Version_4_5();
+
+#ifdef GZ_LIBRETRO
+	lr_gl_after_load();
+#endif
 
 	if(numFailed == 0)
 		return ogl_LOAD_SUCCEEDED;

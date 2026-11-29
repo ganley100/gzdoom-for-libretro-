@@ -231,6 +231,15 @@ if( ${TARGET_ARCHITECTURE} MATCHES "x86_64" )
 	set( HAVE_VM_JIT ON )
 endif()
 
+option( LIBRETRO "Build GZDoom as a libretro core (shared library) instead of an executable" OFF )
+if( LIBRETRO )
+	# The core renders through the frontend's OpenGL context; Vulkan is not wired up yet.
+	set( HAVE_VULKAN OFF CACHE BOOL "Enable Vulkan support" FORCE )
+	# Everything gets linked into the single core library.
+	set( BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared libraries" FORCE )
+	set( CMAKE_POSITION_INDEPENDENT_CODE ON )
+endif()
+
 option (HAVE_VULKAN "Enable Vulkan support" ON)
 if( APPLE )
 	option (HAVE_GLES2 "Enable GLES2 support" OFF)
@@ -356,7 +365,9 @@ if (HAVE_VULKAN)
 endif()
 
 set(ZWIDGET_BUILD_EXAMPLE OFF CACHE INTERNAL "" FORCE)
-add_subdirectory( libraries/ZWidget )
+if( NOT LIBRETRO )
+	add_subdirectory( libraries/ZWidget )
+endif()
 
 add_subdirectory( libraries/webp )
 

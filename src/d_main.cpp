@@ -120,7 +120,9 @@
 #include "wi_stuff.h"
 #include "wipe.h"
 #include "m_haptics.h"
+#ifndef GZ_LIBRETRO
 #include "zwidget/window/window.h"
+#endif
 
 #ifdef __unix__
 #include "i_system.h"  // for SHARE_DIR
@@ -3938,6 +3940,7 @@ void SignalHandler(int signal)
 
 int GameMain()
 {
+#ifndef GZ_LIBRETRO
 	// On Windows, prefer the native win32 backend.
 	// On other platforms, use SDL until the other backends are more mature.
 	auto zwidget = DisplayBackend::TryCreateWin32();
@@ -3949,6 +3952,7 @@ int GameMain()
 		return -1;
     }
 	DisplayBackend::Set(std::move(zwidget));
+#endif
 
 	int ret = 0;
 	GameTicRate = TICRATE;

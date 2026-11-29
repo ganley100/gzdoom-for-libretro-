@@ -51,6 +51,11 @@ endif()
 
 add_definitions( -DTHIS_IS_GZDOOM )
 
+if( LIBRETRO )
+	add_definitions( -DGZ_LIBRETRO=1 )
+	set( NO_GTK ON )
+endif()
+
 if( WIN32 )
 
 	add_definitions( -D_WIN32 )
@@ -88,7 +93,7 @@ else()
 		#  - redefinition of 'pi' as different kind of symbol
 		add_definitions( -D__FP__ -D__FIXMATH__ )
 	else()
-		option( NO_GTK "Disable GTK+ dialogs (Not applicable to Windows)" )
+		option( NO_GTK "Disable GTK+ dialogs (Not applicable to Windows)" ${LIBRETRO} )
 		option( DYN_GTK "Load GTK+ at runtime instead of compile time" ON )
 
 		# Use GTK+ for the IWAD picker, if available.
@@ -131,7 +136,7 @@ else()
 	endif()
 
 	# Non-Windows version also needs SDL except native OS X backend
-	if( NOT APPLE OR NOT OSX_COCOA_BACKEND )
+	if( NOT LIBRETRO AND (NOT APPLE OR NOT OSX_COCOA_BACKEND) )
 		find_package( SDL2 REQUIRED )
 		include_directories( SYSTEM "${SDL2_INCLUDE_DIR}" )
 		link_directories(${SDL2_LINK_DIR})
@@ -328,7 +333,9 @@ if (HAVE_VULKAN)
 	list( APPEND PROJECT_LIBRARIES "zvulkan" )
 endif()
 
-list( APPEND PROJECT_LIBRARIES "zwidget" )
+if( NOT LIBRETRO )
+	list( APPEND PROJECT_LIBRARIES "zwidget" )
+endif()
 list( APPEND PROJECT_LIBRARIES "webp" )
 
 message("Building for target architecture: ${TARGET_ARCHITECTURE}")
@@ -474,6 +481,28 @@ else()
 	if ( SYSTEMINSTALL )
 		add_definitions( -DPROGDIR="${CMAKE_INSTALL_PREFIX}/${INSTALL_PK3_PATH}" )
 	endif()
+endif()
+
+set( PLAT_LIBRETRO_SOURCES
+	common/platform/libretro/lr_main.cpp
+	common/platform/libretro/lr_coroutine.cpp
+	common/platform/libretro/lr_system.cpp
+	common/platform/libretro/lr_input.cpp
+	common/platform/libretro/lr_video.cpp
+	common/platform/libretro/lr_video_gles.cpp
+	common/platform/libretro/lr_startscreen.cpp
+	common/platform/libretro/lr_paths.cpp )
+
+if( LIBRETRO )
+	# Replace the whole native platform layer (window, input, dialogs) with the libretro one.
+	set( SYSTEM_SOURCES_DIR common/platform/libretro )
+	set( SYSTEM_SOURCES ${PLAT_LIBRETRO_SOURCES} )
+	set( OTHER_SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_SDL_SOURCES} ${PLAT_UNIX_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} )
+	if( WIN32 )
+		list( APPEND OTHER_SYSTEM_SOURCES win32/zdoom.rc )
+	endif()
+else()
+	list( APPEND OTHER_SYSTEM_SOURCES ${PLAT_LIBRETRO_SOURCES} )
 endif()
 
 if( HAVE_MMX )
@@ -1209,6 +1238,22 @@ else()
 	set( NOT_COMPILED_SOURCE_FILES ${NOT_COMPILED_SOURCE_FILES} ${VM_JIT_SOURCES} )
 endif()
 
+if( LIBRETRO )
+	# The ZWidget based launcher, error and network windows need a native window system.
+	set( ZWIDGET_UI_SOURCES
+		launcher/launcherwindow.cpp
+		launcher/launcherbanner.cpp
+		launcher/launcherbuttonbar.cpp
+		launcher/playgamepage.cpp
+		launcher/settingspage.cpp
+		launcher/networkpage.cpp
+		common/widgets/errorwindow.cpp
+		common/widgets/netstartwindow.cpp
+		common/widgets/widgetresourcedata.cpp )
+	list( REMOVE_ITEM PCH_SOURCES ${ZWIDGET_UI_SOURCES} )
+	list( APPEND NOT_COMPILED_SOURCE_FILES ${ZWIDGET_UI_SOURCES} )
+endif()
+
 set( GAME_SOURCES
 	${HEADER_FILES}
 	${NOT_COMPILED_SOURCE_FILES}
@@ -1267,7 +1312,16 @@ set( GAME_SOURCES
 set( GAME_NONPCH_SOURCES ${GAME_SOURCES} )
 list( REMOVE_ITEM GAME_NONPCH_SOURCES ${PCH_SOURCES} )
 
-add_executable( zdoom WIN32 MACOSX_BUNDLE ${GAME_SOURCES} )
+if( LIBRETRO )
+	add_library( zdoom SHARED ${GAME_SOURCES} )
+	set_target_properties( zdoom PROPERTIES PREFIX "" OUTPUT_NAME gzdoom_libretro )
+	if( UNIX AND NOT APPLE )
+		# Only export the retro_* API, and resolve our own symbols before the frontend's.
+		set_target_properties( zdoom PROPERTIES LINK_FLAGS "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/common/platform/libretro/link.T -Wl,-Bsymbolic -Wl,--no-undefined" )
+	endif()
+else()
+	add_executable( zdoom WIN32 MACOSX_BUNDLE ${GAME_SOURCES} )
+endif()
 
 target_precompile_headers( zdoom PRIVATE g_pch.h )
 
@@ -1365,7 +1419,9 @@ include_directories(
 add_dependencies( zdoom revision_check )
 
 # Due to some quirks, we need to do this in this order
-if( NOT ZDOOM_OUTPUT_OLDSTYLE )
+if( LIBRETRO )
+	set_target_properties( zdoom PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ZDOOM_OUTPUT_DIR} LIBRARY_OUTPUT_DIRECTORY ${ZDOOM_OUTPUT_DIR} )
+elseif( NOT ZDOOM_OUTPUT_OLDSTYLE )
 	# RUNTIME_OUTPUT_DIRECTORY does not exist in CMake 2.4.
 	# Linux distributions are slow to adopt 2.6. :(
 	set_target_properties( zdoom PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ZDOOM_OUTPUT_DIR} )
@@ -1383,7 +1439,7 @@ else()
 	)
 endif()
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT LIBRETRO)
   set_target_properties(zdoom PROPERTIES LINK_FLAGS "-z nostart-stop-gc")
 endif()
 
@@ -1403,14 +1459,16 @@ if( MSVC )
 	endif()
 	set_target_properties(zdoom PROPERTIES LINK_FLAGS ${LINKERSTUFF})
 
+	if( NOT LIBRETRO )
 	add_custom_command(TARGET zdoom POST_BUILD
 		COMMAND "mt.exe" -manifest \"${CMAKE_CURRENT_SOURCE_DIR}\\common\\platform\\win32\\manifest.xml\" -outputresource:\"$<TARGET_FILE:zdoom>\"\;\#1
 		COMMENT "Adding manifest..."
 	)
+	endif()
 
 endif()
 
-if( NOT WIN32 AND NOT APPLE )
+if( NOT WIN32 AND NOT APPLE AND NOT LIBRETRO )
 	FILE( WRITE ${CMAKE_CURRENT_BINARY_DIR}/link-make "if [ ! -e ${ZDOOM_OUTPUT_DIR}/${ZDOOM_EXE_NAME} ]; then ln -sf ${CMAKE_CURRENT_BINARY_DIR}/${ZDOOM_EXE_NAME} ${ZDOOM_OUTPUT_DIR}/${ZDOOM_EXE_NAME}; fi" )
 	add_custom_command( TARGET zdoom POST_BUILD
 		COMMAND chmod +x ${CMAKE_CURRENT_BINARY_DIR}/link-make
