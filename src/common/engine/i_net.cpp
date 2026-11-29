@@ -53,7 +53,11 @@
 #ifdef __WIN32__
 #	define WIN32_LEAN_AND_MEAN
 #	include <windows.h>
-#	include <winsock.h>
+#	ifdef GZ_UWP
+#		include <winsock2.h>	// UWP only has Winsock 2
+#	else
+#		include <winsock.h>
+#	endif
 #else
 #	include <sys/socket.h>
 #	include <netinet/in.h>
