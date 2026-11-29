@@ -206,6 +206,7 @@ add_library(webp STATIC ${WEBP_SOURCES} ${WEBP_INCLUDES})
 target_link_libraries(webp ${WEBP_LIBS})
 set_target_properties(webp PROPERTIES CXX_STANDARD 17)
 
-if(MSVC)
+if(MSVC AND NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+	# UWP requires the DLL runtime (set globally in that case).
 	set_property(TARGET webp PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
